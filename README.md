@@ -444,6 +444,21 @@ Then open:
 - `outputs/demo/investor_update.md`
 - `outputs/demo/analysis.json`
 
+## Use a published Google Sheets CSV
+
+Use a sheet containing only data you are authorized to publish. In Google Sheets, open **File → Share → Publish to web**, select the metrics tab, choose **Comma-separated values (.csv)**, and copy the published link. Keep internal company metrics in a local CSV and use `--metrics` for that file. [Google's publishing guide](https://support.google.com/docs/answer/183965) explains publication visibility.
+
+Replace the placeholder below with the published CSV link. Keep the same columns as the local CSV and list months from oldest to newest.
+
+```bash
+python -m board_pack_agent run \
+ --metrics-url 'https://example.invalid/metrics.csv' \
+ --provider mock \
+ --out outputs/published-demo
+```
+
+Supply one metrics input per run. The URL must return the CSV without signing in. If the download or input validation fails, the command reports the error and exits before writing a report.
+
 ## Using Gemini
 
 Gemini is the easiest free-tier-first option for this project.

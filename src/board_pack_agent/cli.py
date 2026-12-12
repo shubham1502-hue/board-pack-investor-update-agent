@@ -27,7 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Turn startup metrics CSVs into board packs and investor updates.",
     )
     parser.add_argument("run", nargs="?", default="run", help="Command to run. Currently only 'run' is supported.")
-    parser.add_argument("--metrics", required=True, type=Path, help="Metrics CSV.")
+    metrics_source = parser.add_mutually_exclusive_group(required=True)
+    metrics_source.add_argument("--metrics", type=Path, help="Local metrics CSV.")
+    metrics_source.add_argument("--metrics-url", help="Published metrics CSV URL.")
     parser.add_argument("--context", type=Path, help="Company context Markdown file.")
     parser.add_argument("--out", type=Path, help="Output directory. Defaults to outputs/<timestamp>.")
     parser.add_argument("--provider", default="mock", choices=["mock", "gemini", "groq"], help="Narrative provider.")
@@ -46,7 +48,12 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = args.out or Path("outputs") / utc_run_id()
     try:
         provider = get_provider(args.provider)
-        rows, snapshot, narrative, context = run_analysis(args.metrics, args.context, provider, args.risk_config)
+        rows, snapshot, narrative, context = run_analysis(
+            args.metrics if args.metrics is not None else args.metrics_url,
+            args.context,
+            provider,
+            args.risk_config,
+        )
         write_outputs(rows, snapshot, narrative, context, out_dir)
     except (OSError, ValueError, LLMError) as exc:
         print(f"Error: {exc}")

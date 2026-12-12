@@ -2,7 +2,13 @@ from __future__ import annotations
 
 import csv
 import json
+from http.client import HTTPException
+from io import TextIOWrapper
 from pathlib import Path
+from typing import TextIO
+from urllib import request
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
 
 from .models import MetricRow, MetricSnapshot
 from .utils import money, pct
@@ -42,14 +48,48 @@ DEFAULT_RISK_RULES = {
 }
 
 
-def load_metrics(path: Path) -> list[MetricRow]:
+def load_metrics(path: Path | str) -> list[MetricRow]:
+    """Read metrics from a local Path or a published CSV URL string."""
+    if isinstance(path, str):
+        return _load_published_metrics(path)
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        columns = set(reader.fieldnames or [])
-        missing = REQUIRED_COLUMNS - columns
-        if missing:
-            raise ValueError(f"Missing required columns in {path}: {', '.join(sorted(missing))}")
-        rows = [_row_from_csv(row) for row in reader]
+        return _read_metrics(handle, str(path))
+
+
+def _load_published_metrics(url: str) -> list[MetricRow]:
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        raise ValueError("Published metrics URL must be a valid HTTP or HTTPS URL.") from None
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Published metrics URL must be a valid HTTP or HTTPS URL.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Published metrics URL must not contain credentials.")
+
+    try:
+        with request.urlopen(url, timeout=15) as response:
+            with TextIOWrapper(response, encoding="utf-8-sig", newline="") as handle:
+                return _read_metrics(handle, "the published metrics CSV")
+    except HTTPError as exc:
+        exc.close()
+        raise ValueError(
+            f"Could not download the published metrics CSV (HTTP {exc.code})."
+        ) from None
+    except (OSError, HTTPException):
+        raise ValueError("Could not download the published metrics CSV.") from None
+    except UnicodeDecodeError:
+        raise ValueError("The published metrics CSV must be UTF-8.") from None
+    except csv.Error:
+        raise ValueError("The published metrics CSV could not be parsed.") from None
+
+
+def _read_metrics(handle: TextIO, source: str) -> list[MetricRow]:
+    reader = csv.DictReader(handle)
+    columns = set(reader.fieldnames or [])
+    missing = REQUIRED_COLUMNS - columns
+    if missing:
+        raise ValueError(f"Missing required columns in {source}: {', '.join(sorted(missing))}")
+    rows = [_row_from_csv(row) for row in reader]
     if len(rows) < 2:
         raise ValueError("Metrics CSV needs at least two months to generate trend commentary.")
     return rows

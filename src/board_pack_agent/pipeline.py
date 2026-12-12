@@ -17,7 +17,7 @@ def load_context(path: Path | None) -> str:
 
 
 def run_analysis(
-    metrics_path: Path,
+    metrics_path: Path | str,
     context_path: Path | None,
     provider: LLMProvider,
     risk_config_path: Path | None = None,
