@@ -448,7 +448,7 @@ Then open:
 
 Use a sheet containing only data you are authorized to publish. In Google Sheets, open **File → Share → Publish to web**, select the metrics tab, choose **Comma-separated values (.csv)**, and copy the published link. Keep internal company metrics in a local CSV and use `--metrics` for that file. [Google's publishing guide](https://support.google.com/docs/answer/183965) explains publication visibility.
 
-Replace the placeholder below with the published CSV link. Keep the same columns as the local CSV and list months from oldest to newest.
+Replace the placeholder below with the published CSV link. Keep the same columns as the local CSV and list months from oldest to newest. Fill in every required metric for each month; use an explicit zero where appropriate. The report stops if the published download is incomplete or a row is missing required values.
 
 ```bash
 python -m board_pack_agent run \

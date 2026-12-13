@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from http.client import HTTPException
-from io import TextIOWrapper
+from io import StringIO
 from pathlib import Path
 from typing import TextIO
 from urllib import request
@@ -68,8 +68,12 @@ def _load_published_metrics(url: str) -> list[MetricRow]:
 
     try:
         with request.urlopen(url, timeout=15) as response:
-            with TextIOWrapper(response, encoding="utf-8-sig", newline="") as handle:
-                return _read_metrics(handle, "the published metrics CSV")
+            if response.status == 206:
+                raise ValueError("The published metrics CSV returned a partial HTTP response (HTTP 206).")
+            # HTTPResponse.read() checks that the advertised body is complete.
+            payload = response.read().decode("utf-8-sig")
+        with StringIO(payload, newline="") as handle:
+            return _read_metrics(handle, "the published metrics CSV", published=True)
     except HTTPError as exc:
         exc.close()
         raise ValueError(
@@ -83,13 +87,21 @@ def _load_published_metrics(url: str) -> list[MetricRow]:
         raise ValueError("The published metrics CSV could not be parsed.") from None
 
 
-def _read_metrics(handle: TextIO, source: str) -> list[MetricRow]:
-    reader = csv.DictReader(handle)
+def _read_metrics(handle: TextIO, source: str, *, published: bool = False) -> list[MetricRow]:
+    reader = csv.DictReader(handle, strict=published)
     columns = set(reader.fieldnames or [])
     missing = REQUIRED_COLUMNS - columns
     if missing:
         raise ValueError(f"Missing required columns in {source}: {', '.join(sorted(missing))}")
-    rows = [_row_from_csv(row) for row in reader]
+    rows = []
+    for row in reader:
+        if published:
+            empty = sorted(name for name in REQUIRED_COLUMNS if not (row.get(name) or "").strip())
+            if empty:
+                raise ValueError(
+                    f"Missing required values in {source} on line {reader.line_num}: {', '.join(empty)}"
+                )
+        rows.append(_row_from_csv(row))
     if len(rows) < 2:
         raise ValueError("Metrics CSV needs at least two months to generate trend commentary.")
     return rows

@@ -1,18 +1,20 @@
 import codecs
 from contextlib import redirect_stderr, redirect_stdout
+from http.client import HTTPResponse
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from board_pack_agent.cli import main
+from board_pack_agent.reporting import write_outputs
 
 
 CSV = codecs.BOM_UTF8 + (
@@ -21,6 +23,19 @@ CSV = codecs.BOM_UTF8 + (
     '2026-02,1250,3,11,180,9,55,5000,"Line one\r\nLine two"\r\n'
 ).encode("utf-8")
 URL = "https://fixture.example.invalid/metrics.csv"
+PARTIAL_ROW = CSV.split(b"2026-02", 1)[0] + b"2026-02,1250"
+
+
+def http_response(body, *, status="200 OK", content_length=None, content_range=None):
+    length = len(body) if content_length is None else content_length
+    headers = f"HTTP/1.1 {status}\r\nContent-Length: {length}\r\n"
+    if content_range is not None:
+        headers += f"Content-Range: {content_range}\r\n"
+    socket = Mock()
+    socket.makefile.return_value = BytesIO(headers.encode("ascii") + b"\r\n" + body)
+    response = HTTPResponse(socket)
+    response.begin()
+    return response
 
 
 class MetricsSourceTests(unittest.TestCase):
@@ -38,7 +53,7 @@ class MetricsSourceTests(unittest.TestCase):
             root = Path(temp)
             source = root / "metrics.csv"
             source.write_bytes(CSV)
-            with patch("urllib.request.urlopen", return_value=BytesIO(CSV)) as fetch:
+            with patch("urllib.request.urlopen", return_value=http_response(CSV)) as fetch:
                 status, message = self.run_cli(root, ["--metrics", str(source)], root / "local")
                 self.assertEqual(status, 0, message)
                 fetch.assert_not_called()
@@ -83,12 +98,104 @@ class MetricsSourceTests(unittest.TestCase):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 failure = response if isinstance(response, Exception) else None
-                payload = BytesIO(response) if isinstance(response, bytes) else None
+                payload = http_response(response) if isinstance(response, bytes) else None
                 with patch("urllib.request.urlopen", return_value=payload, side_effect=failure):
                     status, message = self.run_cli(root, ["--metrics-url", URL], root / "output")
                 self.assertEqual(status, 1)
                 self.assertIn(expected, message)
                 self.assertFalse((root / "output").exists())
+
+    def assert_rejected_without_writing(self, response, expected):
+        for existing in (False, True):
+            with self.subTest(existing_report=existing), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                output = root / "output"
+                if existing:
+                    source = root / "metrics.csv"
+                    source.write_bytes(CSV)
+                    status, message = self.run_cli(root, ["--metrics", str(source)], output)
+                    self.assertEqual(status, 0, message)
+                before = {
+                    path.relative_to(output): path.read_bytes()
+                    for path in output.rglob("*")
+                    if path.is_file()
+                }
+                with (
+                    patch("urllib.request.urlopen", return_value=response()),
+                    patch("board_pack_agent.cli.write_outputs", wraps=write_outputs) as write_report,
+                ):
+                    status, message = self.run_cli(root, ["--metrics-url", URL], output)
+                write_report.assert_not_called()
+                after = {
+                    path.relative_to(output): path.read_bytes()
+                    for path in output.rglob("*")
+                    if path.is_file()
+                }
+                self.assertEqual(output.exists(), existing)
+                self.assertEqual(after, before)
+                self.assertEqual(status, 1, message)
+                self.assertIn(expected, message)
+
+    def test_truncated_http_body_with_an_apparently_complete_table(self):
+        self.assert_rejected_without_writing(
+            lambda: http_response(CSV, content_length=len(CSV) + 20),
+            "Could not download",
+        )
+
+    def test_http_partial_content_with_an_apparently_complete_table(self):
+        self.assert_rejected_without_writing(
+            lambda: http_response(
+                CSV, status="206 Partial Content",
+                content_range=f"bytes 0-{len(CSV) - 1}/{len(CSV) + 20}",
+            ),
+            "partial HTTP response",
+        )
+
+    def test_published_rows_must_include_nonblank_required_fields(self):
+        missing_fields = "activation_rate, burn, cac, churn_rate, pipeline, runway_months"
+        self.assert_rejected_without_writing(
+            lambda: http_response(PARTIAL_ROW), missing_fields,
+        )
+        blank_month = CSV.replace(b"2026-02,1250", b" ,1250", 1)
+        self.assert_rejected_without_writing(
+            lambda: http_response(blank_month), "Missing required values",
+        )
+        blank_metric = CSV.replace(b"1250,3,11", b"1250, ,11", 1)
+        self.assert_rejected_without_writing(
+            lambda: http_response(blank_metric), "churn_rate",
+        )
+
+    def test_truncated_quoted_field_with_an_apparently_complete_row(self):
+        payload = CSV.rsplit(b'"', 1)[0]
+        self.assert_rejected_without_writing(
+            lambda: http_response(payload), "could not be parsed",
+        )
+
+    def test_published_accepts_zero_metrics_and_a_missing_optional_note(self):
+        payload = CSV.split(b"2026-02", 1)[0] + b"2026-02,1250,0,0,0,0,0,0"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / "output"
+            with patch("urllib.request.urlopen", return_value=http_response(payload)):
+                status, message = self.run_cli(root, ["--metrics-url", URL], output)
+            self.assertEqual(status, 0, message)
+            data = json.loads((output / "analysis.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["metrics"][-1]["churn_rate"], 0)
+            self.assertEqual(data["metrics"][-1]["notes"], "")
+
+    def test_local_short_row_keeps_existing_zero_defaults(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "partial-row.csv"
+            source.write_bytes(PARTIAL_ROW)
+            output = root / "output"
+            status, message = self.run_cli(root, ["--metrics", str(source)], output)
+            self.assertEqual(status, 0, message)
+            data = json.loads((output / "analysis.json").read_text(encoding="utf-8"))
+            self.assertEqual(data["metrics"][-1], {
+                "month": "2026-02", "mrr": 1250, "churn_rate": 0, "cac": 0, "burn": 0,
+                "runway_months": 0, "activation_rate": 0, "pipeline": 0, "notes": "",
+            })
 
     def test_requires_exactly_one_source(self):
         for args in ([], ["--metrics", "fixture.csv", "--metrics-url", URL]):
