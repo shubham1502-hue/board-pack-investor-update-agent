@@ -17,12 +17,7 @@ The committed demo uses fictional sample metrics. It shows the reporting workflo
 
 ## Non-technical starting point
 
-If you are a founder and want the no-code version first, start with the matching kit in:
-[Founder OS Adoption Kit](https://github.com/shubham1502-hue/founder-os-adoption-kit)
-
-This repo is the deeper module. The adoption kit gives you the simple template, sample input, founder prompt, and sample output.
-
-Start with the [Investor Update Kit](https://github.com/shubham1502-hue/founder-os-adoption-kit/tree/main/starter-kits/investor-update-kit).
+Read the [sample board pack](docs/demo_output/board_pack.md) and [investor update draft](docs/demo_output/investor_update.md) to understand the structure. These historical examples use fictional metrics; regenerate the report with the current validation rules before interpreting it. Do not enter confidential company metrics into a publicly accessible sheet.
 
 ## Output preview
 
@@ -157,71 +152,17 @@ Customize these before using the repo for a real company:
 - chart selection
 - optional provider prompts
 
-## Standalone or integrated
+## Operating context and reporting handoff
 
-Standalone:
-Use this repo by itself if you only need to turn startup metrics and company context into board or investor narrative. Fork it, replace the sample input, run the workflow or copy the templates, and use the main output in your next founder review.
+This repository runs independently from the other portfolio examples. Begin with reconciled monthly metrics, agreed definitions and a complete reporting window. Collect supporting evidence from finance, sales, customer success, product and hiring owners before drafting a narrative.
 
-Integrated:
-Use this repo with the Founder OS ecosystem if you want to connect it to adjacent operating workflows.
+Optional public examples for context:
 
-- Use after [founder-weekly-operating-review-agent](https://github.com/shubham1502-hue/founder-weekly-operating-review-agent) creates weekly signal.
-- Pull GTM risk from [founder-os-revenue-engine](https://github.com/shubham1502-hue/founder-os-revenue-engine).
-- Pull onboarding or activation risk from [founder-customer-onboarding-os](https://github.com/shubham1502-hue/founder-customer-onboarding-os).
-- Pull retention risk, expansion readiness, churn drivers, and customer proof opportunities from [founder-retention-expansion-os](https://github.com/shubham1502-hue/founder-retention-expansion-os).
-- Pull hiring plan, leadership gap, offer risk, and team-capacity signal from [founder-hiring-talent-pipeline-os](https://github.com/shubham1502-hue/founder-hiring-talent-pipeline-os).
-- Use [startup-metrics-playbook](https://github.com/shubham1502-hue/startup-metrics-playbook) when metric definitions need tightening.
+- [Revenue Engine](https://github.com/shubham1502-hue/founder-os-revenue-engine) for funnel economics.
+- [Customer Onboarding](https://github.com/shubham1502-hue/founder-customer-onboarding-os) for activation and implementation risks.
+- [SaaS Financial Model](https://github.com/shubham1502-hue/edtech-saas-financial-model) for illustrative cash and operating scenarios.
 
-## Investor narrative to founder visibility
-
-Board Pack Investor Update Agent helps create investor-safe narrative. [Founder Visibility OS](https://github.com/shubham1502-hue/founder-visibility-os) can turn public-safe operating lessons, founder POVs, and proof-of-work into market-facing visibility and attribution.
-
-Keep private investor or company data out of public visibility workflows.
-
-## Lifecycle handoff
-
-Before:
-
-- [founder-weekly-operating-review-agent](https://github.com/shubham1502-hue/founder-weekly-operating-review-agent) for weekly operating signal.
-- [founder-os-revenue-engine](https://github.com/shubham1502-hue/founder-os-revenue-engine) for GTM risk.
-- [founder-customer-onboarding-os](https://github.com/shubham1502-hue/founder-customer-onboarding-os) for activation risk.
-- [founder-retention-expansion-os](https://github.com/shubham1502-hue/founder-retention-expansion-os) for retention, expansion, churn, and customer proof signal.
-- [founder-hiring-talent-pipeline-os](https://github.com/shubham1502-hue/founder-hiring-talent-pipeline-os) for role priorities, hiring risks, leadership gaps, offer risks, and team-capacity signal.
-- [startup-metrics-playbook](https://github.com/shubham1502-hue/startup-metrics-playbook) for metric definitions.
-
-This repo produces:
-
-- Board pack
-- Investor update
-- Risk list
-- Decision list
-- Narrative draft
-
-After:
-
-- Board meeting prep
-- Investor update review
-- Founder decisions and follow-up actions
-
-## Onboarding and activation narrative
-
-[Founder Customer Onboarding OS](https://github.com/shubham1502-hue/founder-customer-onboarding-os) can supply onboarding health, activation risk, high-value customer risk, and process bottlenecks that can be translated into board or investor narrative when retention, activation, or post-sale execution matters.
-
-## Retention and expansion narrative
-
-[Founder Retention Expansion OS](https://github.com/shubham1502-hue/founder-retention-expansion-os) can supply retention risk, expansion readiness, churn drivers, and customer proof opportunities that can be translated into board or investor narrative when customer health, NRR, GRR, churn, expansion, or referenceability matters.
-
-## Product and roadmap narrative
-
-[Founder Product Feedback Roadmap OS](https://github.com/shubham1502-hue/founder-product-feedback-roadmap-os) can supply product gaps, roadmap decisions, customer signal strength, revenue-blocking themes, retention-risk product gaps, and expansion unlocks for board or investor narrative.
-
-## Hiring and org narrative
-
-[Founder Hiring Talent Pipeline OS](https://github.com/shubham1502-hue/founder-hiring-talent-pipeline-os) can supply role priorities, hiring risks, leadership gaps, offer risks, and team-capacity signals that can be translated into board or investor narrative when org capacity matters.
-
-## Where this fits in the Founder OS
-
-Use this after `founder-weekly-operating-review-agent` creates weekly signal. Use `startup-metrics-playbook` to define metrics, `founder-os-revenue-engine` for GTM diagnosis, `founder-retention-expansion-os` when customer health, renewal, expansion, or proof should inform the board story, `founder-product-feedback-roadmap-os` when roadmap, retention, or product risk matters, and `founder-hiring-talent-pipeline-os` when hiring plan, leadership gaps, or org capacity matter.
+The output is a board pack, risk and decision list, and investor-update draft. Review every claim and obtain authorization before external distribution. Do not use private investor or company information for public content. These examples are independent and do not exchange data automatically.
 
 ## Why this matters
 
