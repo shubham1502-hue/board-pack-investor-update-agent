@@ -176,11 +176,11 @@ def _row_from_csv(row: dict[str, str]) -> MetricRow:
 
 def _float(value: str | None) -> float:
     if value is None:
-        return 0.0
-    cleaned = value.replace(",", "").replace("$", "").replace("%", "").strip()
-    if not cleaned:
-        return 0.0
-    return float(cleaned)
+        raise ValueError("Missing required numeric value.")
+    cleaned = value.strip()
+    if not re.fullmatch(r"[+-]?\$?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?%?", cleaned):
+        raise ValueError("Metrics must be finite and nonnegative numeric values, with valid formatting.")
+    return float(cleaned.replace(",", "").replace("$", "").replace("%", ""))
 
 
 def analyze_metrics(rows: list[MetricRow], risk_rules: dict[str, float] | None = None) -> MetricSnapshot:

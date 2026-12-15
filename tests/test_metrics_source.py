@@ -216,6 +216,12 @@ class MetricsSourceTests(unittest.TestCase):
             lambda: http_response(CSV.replace(b"2026-02,1250", b"2026-02,nan")),
             "finite and nonnegative")
 
+    def test_placeholder_or_malformed_number_rejected(self):
+        for value in (b"$", b"%", b"1$250", b"-1"):
+            self.assert_rejected_without_writing(
+                lambda: http_response(CSV.replace(b"2026-02,1250", b"2026-02," + value)),
+                "finite and nonnegative")
+
     def test_zero_baseline_is_undefined(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
