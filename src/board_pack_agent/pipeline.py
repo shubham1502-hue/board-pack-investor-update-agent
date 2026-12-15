@@ -21,8 +21,10 @@ def run_analysis(
     context_path: Path | None,
     provider: LLMProvider,
     risk_config_path: Path | None = None,
+    expected_start: str | None = None,
+    expected_end: str | None = None,
 ) -> tuple[list[MetricRow], MetricSnapshot, BoardNarrative, str]:
-    rows = load_metrics(metrics_path)
+    rows = load_metrics(metrics_path, expected_start, expected_end)
     risk_rules = load_risk_rules(risk_config_path)
     snapshot = analyze_metrics(rows, risk_rules)
     context = load_context(context_path)

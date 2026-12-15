@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import os
 from pathlib import Path
 
@@ -30,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     metrics_source = parser.add_mutually_exclusive_group(required=True)
     metrics_source.add_argument("--metrics", type=Path, help="Local metrics CSV.")
     metrics_source.add_argument("--metrics-url", help="Published metrics CSV URL.")
+    parser.add_argument("--expected-start", help="Expected first month (YYYY-MM); required for URL input.")
+    parser.add_argument("--expected-end", help="Expected last month (YYYY-MM); required for URL input.")
     parser.add_argument("--context", type=Path, help="Company context Markdown file.")
     parser.add_argument("--out", type=Path, help="Output directory. Defaults to outputs/<timestamp>.")
     parser.add_argument("--provider", default="mock", choices=["mock", "gemini", "groq"], help="Narrative provider.")
@@ -53,9 +56,11 @@ def main(argv: list[str] | None = None) -> int:
             args.context,
             provider,
             args.risk_config,
+            args.expected_start,
+            args.expected_end,
         )
         write_outputs(rows, snapshot, narrative, context, out_dir)
-    except (OSError, ValueError, LLMError) as exc:
+    except (OSError, ValueError, LLMError, csv.Error) as exc:
         print(f"Error: {exc}")
         return 1
 

@@ -61,7 +61,7 @@ class MockProvider(LLMProvider):
         ]
         investor_update = (
             f"Hi everyone,\n\n"
-            f"Quick monthly update for {latest.month}. MRR reached {money(latest.mrr)}, up {pct(snapshot.mrr_growth_pct)} month over month. "
+            f"Quick monthly update for {latest.month}. MRR reached {money(latest.mrr)}, month-over-month change: {pct(snapshot.mrr_growth_pct)}. "
             f"Activation improved to {pct(latest.activation_rate)}, pipeline reached {money(latest.pipeline)}, "
             f"and CAC moved {pct(snapshot.cac_delta_pct)} versus last month.\n\n"
             "What improved:\n"

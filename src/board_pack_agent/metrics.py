@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import json
+import math
+import re
 from http.client import HTTPException
 from io import StringIO
 from pathlib import Path
@@ -48,12 +50,37 @@ DEFAULT_RISK_RULES = {
 }
 
 
-def load_metrics(path: Path | str) -> list[MetricRow]:
-    """Read metrics from a local Path or a published CSV URL string."""
+def load_metrics(path: Path | str, expected_start=None, expected_end=None) -> list[MetricRow]:
     if isinstance(path, str):
-        return _load_published_metrics(path)
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        return _read_metrics(handle, str(path))
+        if expected_start is None or expected_end is None:
+            raise ValueError("Published metrics require expected start and end months.")
+        rows = _load_published_metrics(path)
+    else:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = _read_metrics(handle, str(path))
+    validate_periods(rows, expected_start, expected_end)
+    return rows
+
+
+def month_index(value):
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", value):
+        raise ValueError("Months must use YYYY-MM.")
+    year, month = map(int, value.split("-"))
+    if year < 1:
+        raise ValueError("Invalid calendar year.")
+    return year * 12 + month
+
+
+def validate_periods(rows, expected_start=None, expected_end=None):
+    if len(rows) < 2:
+        raise ValueError("Metrics CSV needs at least two months to generate trend commentary.")
+    indices = [month_index(row.month) for row in rows]
+    if any(b != a + 1 for a, b in zip(indices, indices[1:])):
+        raise ValueError("Months must be consecutive, unique and ordered oldest to newest.")
+    if (expected_start is None) != (expected_end is None):
+        raise ValueError("Supply both expected start and end months.")
+    if expected_start is not None and (indices[0] != month_index(expected_start) or indices[-1] != month_index(expected_end)):
+        raise ValueError("Metrics CSV does not match the expected reporting window.")
 
 
 def _load_published_metrics(url: str) -> list[MetricRow]:
@@ -88,22 +115,28 @@ def _load_published_metrics(url: str) -> list[MetricRow]:
 
 
 def _read_metrics(handle: TextIO, source: str, *, published: bool = False) -> list[MetricRow]:
-    reader = csv.DictReader(handle, strict=published)
-    columns = set(reader.fieldnames or [])
-    missing = REQUIRED_COLUMNS - columns
+    reader = csv.DictReader(handle, strict=True)
+    fields = reader.fieldnames or []
+    if len(fields) != len(set(fields)):
+        raise ValueError("Duplicate column names in metrics CSV.")
+    missing = REQUIRED_COLUMNS - set(fields)
     if missing:
         raise ValueError(f"Missing required columns in {source}: {', '.join(sorted(missing))}")
     rows = []
     for row in reader:
-        if published:
-            empty = sorted(name for name in REQUIRED_COLUMNS if not (row.get(name) or "").strip())
-            if empty:
-                raise ValueError(
-                    f"Missing required values in {source} on line {reader.line_num}: {', '.join(empty)}"
-                )
-        rows.append(_row_from_csv(row))
-    if len(rows) < 2:
-        raise ValueError("Metrics CSV needs at least two months to generate trend commentary.")
+        empty = sorted(name for name in REQUIRED_COLUMNS if not (row.get(name) or "").strip())
+        if empty:
+            raise ValueError(f"Missing required values in {source} on line {reader.line_num}: {', '.join(empty)}")
+        if None in row:
+            raise ValueError("Unexpected extra values in metrics CSV.")
+        item = _row_from_csv(row)
+        for name in REQUIRED_COLUMNS - {"month"}:
+            value = getattr(item, name)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and nonnegative.")
+        if item.churn_rate > 100 or item.activation_rate > 100:
+            raise ValueError("Churn and activation are percentages from 0 to 100.")
+        rows.append(item)
     return rows
 
 
@@ -121,7 +154,7 @@ def load_risk_rules(path: Path | None = None) -> dict[str, float]:
         raise ValueError(f"Unknown risk config keys in {path}: {', '.join(unknown_keys)}")
 
     for key, value in raw.items():
-        if not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"Risk config value for {key} must be a number.")
         rules[key] = float(value)
     return rules
@@ -151,6 +184,7 @@ def _float(value: str | None) -> float:
 
 
 def analyze_metrics(rows: list[MetricRow], risk_rules: dict[str, float] | None = None) -> MetricSnapshot:
+    validate_periods(rows)
     rules = DEFAULT_RISK_RULES.copy()
     if risk_rules:
         rules.update(risk_rules)
@@ -169,10 +203,10 @@ def analyze_metrics(rows: list[MetricRow], risk_rules: dict[str, float] | None =
     growth_rates = []
     for index in range(1, len(rows)):
         growth_rates.append(_pct_change(rows[index].mrr, rows[index - 1].mrr))
-    avg_mrr_growth_pct = sum(growth_rates) / len(growth_rates)
+    avg_mrr_growth_pct = (sum(growth_rates) / len(growth_rates)) if all(x is not None for x in growth_rates) else None
     avg_burn = sum(row.burn for row in rows[-3:]) / min(3, len(rows))
     burn_multiple = latest.burn / mrr_growth_abs if mrr_growth_abs > 0 else None
-    pipeline_to_mrr = latest.pipeline / latest.mrr if latest.mrr else 0.0
+    pipeline_to_mrr = latest.pipeline / latest.mrr if latest.mrr else None
 
     health_score = _score_health(
         mrr_growth_pct=mrr_growth_pct,
@@ -208,28 +242,28 @@ def analyze_metrics(rows: list[MetricRow], risk_rules: dict[str, float] | None =
     return snapshot
 
 
-def _pct_change(current: float, previous: float) -> float:
+def _pct_change(current: float, previous: float) -> float | None:
     if previous == 0:
-        return 0.0
+        return None
     return ((current - previous) / previous) * 100
 
 
 def _score_health(
-    mrr_growth_pct: float,
+    mrr_growth_pct: float | None,
     churn_rate: float,
-    cac_delta_pct: float,
+    cac_delta_pct: float | None,
     runway_months: float,
     activation_rate: float,
-    pipeline_to_mrr: float,
+    pipeline_to_mrr: float | None,
     burn_multiple: float | None,
     risk_rules: dict[str, float],
 ) -> int:
     score = 50
-    if mrr_growth_pct >= risk_rules["strong_mrr_growth_pct"]:
+    if mrr_growth_pct is not None and mrr_growth_pct >= risk_rules["strong_mrr_growth_pct"]:
         score += 15
-    elif mrr_growth_pct >= risk_rules["moderate_mrr_growth_pct"]:
+    elif mrr_growth_pct is not None and mrr_growth_pct is not None and mrr_growth_pct >= risk_rules["moderate_mrr_growth_pct"]:
         score += 8
-    else:
+    elif mrr_growth_pct is not None:
         score -= 8
 
     if churn_rate <= risk_rules["healthy_churn_rate"]:
@@ -242,9 +276,9 @@ def _score_health(
     elif activation_rate < risk_rules["very_low_activation_rate"]:
         score -= 8
 
-    if cac_delta_pct <= risk_rules["cac_improvement_pct"]:
+    if cac_delta_pct is not None and cac_delta_pct <= risk_rules["cac_improvement_pct"]:
         score += 8
-    elif cac_delta_pct > risk_rules["cac_worse_pct"]:
+    elif cac_delta_pct is not None and cac_delta_pct is not None and cac_delta_pct > risk_rules["cac_worse_pct"]:
         score -= 8
 
     if runway_months >= risk_rules["healthy_runway_months"]:
@@ -252,9 +286,9 @@ def _score_health(
     elif runway_months < risk_rules["low_runway_months"]:
         score -= 12
 
-    if pipeline_to_mrr >= risk_rules["healthy_pipeline_to_mrr"]:
+    if pipeline_to_mrr is not None and pipeline_to_mrr >= risk_rules["healthy_pipeline_to_mrr"]:
         score += 8
-    elif pipeline_to_mrr < risk_rules["low_pipeline_to_mrr"]:
+    elif pipeline_to_mrr is not None and pipeline_to_mrr is not None and pipeline_to_mrr < risk_rules["low_pipeline_to_mrr"]:
         score -= 8
 
     if burn_multiple is not None:
@@ -268,14 +302,14 @@ def _score_health(
 def _build_highlights(snapshot: MetricSnapshot) -> list[str]:
     latest = snapshot.latest
     highlights = [
-        f"MRR reached {money(latest.mrr)}, up {pct(snapshot.mrr_growth_pct)} month over month.",
-        f"Pipeline reached {money(latest.pipeline)}, up {pct(snapshot.pipeline_delta_pct)} month over month.",
+        f"MRR reached {money(latest.mrr)}, month-over-month change: {pct(snapshot.mrr_growth_pct)}.",
+        f"Pipeline reached {money(latest.pipeline)}, month-over-month change: {pct(snapshot.pipeline_delta_pct)}.",
     ]
     if snapshot.activation_delta > 0:
         highlights.append(f"Activation improved by {snapshot.activation_delta:.1f} points to {pct(latest.activation_rate)}.")
     if snapshot.churn_delta < 0:
         highlights.append(f"Churn improved by {abs(snapshot.churn_delta):.1f} points to {pct(latest.churn_rate)}.")
-    if snapshot.cac_delta_pct < 0:
+    if snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct < 0:
         highlights.append(f"CAC decreased {pct(abs(snapshot.cac_delta_pct))} to {money(latest.cac)}.")
     return highlights
 
@@ -292,15 +326,17 @@ def _build_risks(snapshot: MetricSnapshot, risk_rules: dict[str, float]) -> list
         risks.append(f"Runway is below {threshold} months at {latest.runway_months:.1f} months, which compresses fundraising options.")
     elif latest.runway_months < risk_rules["healthy_runway_months"]:
         risks.append(f"Runway is {latest.runway_months:.1f} months, so the company should manage burn before the next raise.")
-    if snapshot.burn_delta_pct > risk_rules["burn_increase_pct"]:
+    if snapshot.burn_delta_pct is not None and snapshot.burn_delta_pct > risk_rules["burn_increase_pct"]:
         risks.append(f"Burn increased {pct(snapshot.burn_delta_pct)} month over month; growth quality needs to justify the spend.")
     if latest.churn_rate > risk_rules["elevated_churn_rate"]:
         risks.append(f"Churn is still elevated at {pct(latest.churn_rate)}, especially if expansion is not offsetting it.")
     if latest.activation_rate < risk_rules["low_activation_rate"]:
         threshold = _format_rule_value(risk_rules["low_activation_rate"])
         risks.append(f"Activation is below {threshold} percent, which can leak revenue before customers reach value.")
-    if snapshot.pipeline_to_mrr < risk_rules["low_pipeline_to_mrr"]:
+    if snapshot.pipeline_to_mrr is not None and snapshot.pipeline_to_mrr < risk_rules["low_pipeline_to_mrr"]:
         risks.append(f"Pipeline is only {snapshot.pipeline_to_mrr:.1f}x current MRR, leaving limited room for target misses.")
+    if any(value is None for value in (snapshot.mrr_growth_pct, snapshot.cac_delta_pct, snapshot.burn_delta_pct, snapshot.pipeline_delta_pct, snapshot.pipeline_to_mrr)):
+        risks.append("Some ratios are undefined because their denominator is zero; review absolute values before interpreting trends.")
     if not risks:
         risks.append("No single metric is flashing red, but burn discipline and activation quality should stay visible.")
     return risks
@@ -315,9 +351,9 @@ def _build_decisions(snapshot: MetricSnapshot, risk_rules: dict[str, float]) -> 
         decisions.append("Decide which customer segment or onboarding gap is driving churn and assign an owner.")
     if latest.activation_rate < risk_rules["activation_decision_rate"]:
         decisions.append("Decide whether activation improvement is the top product/GTM priority for the next month.")
-    if snapshot.pipeline_to_mrr >= risk_rules["healthy_pipeline_to_mrr"]:
+    if snapshot.pipeline_to_mrr is not None and snapshot.pipeline_to_mrr >= risk_rules["healthy_pipeline_to_mrr"]:
         decisions.append("Decide which pipeline segments deserve founder time before adding more top-of-funnel volume.")
-    if snapshot.cac_delta_pct < 0 and snapshot.mrr_growth_pct > risk_rules["moderate_mrr_growth_pct"]:
+    if snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct < 0 and snapshot.mrr_growth_pct is not None and snapshot.mrr_growth_pct > risk_rules["moderate_mrr_growth_pct"]:
         decisions.append("Decide whether CAC improvement is strong enough to increase spend in the best-performing channel.")
     if not decisions:
         decisions.append("Decide the one operating constraint the next board cycle should optimize around.")

@@ -41,6 +41,8 @@ def http_response(body, *, status="200 OK", content_length=None, content_range=N
 class MetricsSourceTests(unittest.TestCase):
     def run_cli(self, root, source, output):
         stdout = StringIO()
+        if "--metrics-url" in source and "--expected-start" not in source:
+            source = [*source, "--expected-start", "2026-01", "--expected-end", "2026-02"]
         with redirect_stdout(stdout):
             status = main([
                 "run", *source, "--provider", "mock", "--out", str(output),
@@ -183,19 +185,54 @@ class MetricsSourceTests(unittest.TestCase):
             self.assertEqual(data["metrics"][-1]["churn_rate"], 0)
             self.assertEqual(data["metrics"][-1]["notes"], "")
 
-    def test_local_short_row_keeps_existing_zero_defaults(self):
+    def test_local_short_row_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source = root / "partial-row.csv"
+            source = root / "partial.csv"
             source.write_bytes(PARTIAL_ROW)
-            output = root / "output"
-            status, message = self.run_cli(root, ["--metrics", str(source)], output)
+            status, message = self.run_cli(root, ["--metrics", str(source)], root / "output")
+            self.assertEqual(status, 1, message)
+            self.assertIn("Missing required values", message)
+            self.assertFalse((root / "output").exists())
+
+    def test_gap_or_duplicate_month_rejected(self):
+        for month in (b"2026-03", b"2026-01", b"2026-00"):
+            data = CSV.replace(b"2026-02,1250", month + b",1250")
+            self.assert_rejected_without_writing(lambda: http_response(data),
+                "Months must use" if month.endswith(b"00") else "consecutive")
+
+    def test_wrong_expected_window_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch("urllib.request.urlopen", return_value=http_response(CSV)):
+                status, message = self.run_cli(root, ["--metrics-url", URL,
+                    "--expected-start", "2026-01", "--expected-end", "2026-03"], root / "output")
+            self.assertEqual(status, 1, message)
+            self.assertIn("expected reporting window", message)
+            self.assertFalse((root / "output").exists())
+
+    def test_nonfinite_values_rejected(self):
+        self.assert_rejected_without_writing(
+            lambda: http_response(CSV.replace(b"2026-02,1250", b"2026-02,nan")),
+            "finite and nonnegative")
+
+    def test_zero_baseline_is_undefined(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            data = CSV.replace(b"2026-01,1000", b"2026-01,0")
+            with patch("urllib.request.urlopen", return_value=http_response(data)):
+                status, message = self.run_cli(root, ["--metrics-url", URL], root / "output")
             self.assertEqual(status, 0, message)
-            data = json.loads((output / "analysis.json").read_text(encoding="utf-8"))
-            self.assertEqual(data["metrics"][-1], {
-                "month": "2026-02", "mrr": 1250, "churn_rate": 0, "cac": 0, "burn": 0,
-                "runway_months": 0, "activation_rate": 0, "pipeline": 0, "notes": "",
-            })
+            result = json.loads((root / "output" / "analysis.json").read_text())
+            self.assertIsNone(result["analysis"]["computed_metrics"]["mrr_growth_pct"])
+
+    def test_published_requires_window_before_request(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch("urllib.request.urlopen") as fetch:
+                status = main(["--metrics-url", URL, "--provider", "mock", "--out", str(root / "out")])
+            self.assertEqual(status, 1)
+            fetch.assert_not_called()
 
     def test_requires_exactly_one_source(self):
         for args in ([], ["--metrics", "fixture.csv", "--metrics-url", URL]):
