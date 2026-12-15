@@ -444,6 +444,22 @@ Then open:
 - `outputs/demo/investor_update.md`
 - `outputs/demo/analysis.json`
 
+## Use a published Google Sheets CSV
+
+Use a sheet containing only data you are authorized to publish. In Google Sheets, open **File → Share → Publish to web**, select the metrics tab, choose **Comma-separated values (.csv)**, and copy the published link. Keep internal company metrics in a local CSV and use `--metrics` with the default mock provider. External narrative providers send metrics and context outside the local process; use them only with explicit authorization. Never publish confidential inputs or reports. [Google's publishing guide](https://support.google.com/docs/answer/183965) explains publication visibility.
+
+Replace the placeholder below with the published CSV link. Keep the same columns as the local CSV and list months from oldest to newest. Both local and published CSVs require consecutive unique months in YYYY-MM order, finite nonnegative values and explicit required metrics. Supply the expected first and last month for published CSVs, or optionally for local files. Undefined percentage changes are displayed as N/A, not zero.
+
+```bash
+python -m board_pack_agent run \
+ --metrics-url 'https://example.invalid/metrics.csv' \
+ --expected-start 2025-11 --expected-end 2026-04 \
+ --provider mock \
+ --out outputs/published-demo
+```
+
+Supply one metrics input per run. Reporting-window validation checks period coverage, not financial accuracy. The existing burn-multiple key is a local heuristic (monthly burn / net new MRR), not an annualized ARR burn multiple. The health score is a rule-based prioritization aid, not a validated assessment. The URL must return the CSV without signing in. If the download or input validation fails, the command reports the error and exits before writing a report.
+
 ## Using Gemini
 
 Gemini is the easiest free-tier-first option for this project.

@@ -21,18 +21,18 @@ class MetricRow:
 class MetricSnapshot:
     latest: MetricRow
     previous: MetricRow | None
-    mrr_growth_pct: float
+    mrr_growth_pct: float | None
     mrr_growth_abs: float
     churn_delta: float
-    cac_delta_pct: float
-    burn_delta_pct: float
+    cac_delta_pct: float | None
+    burn_delta_pct: float | None
     runway_delta: float
     activation_delta: float
-    pipeline_delta_pct: float
-    avg_mrr_growth_pct: float
+    pipeline_delta_pct: float | None
+    avg_mrr_growth_pct: float | None
     avg_burn: float
     burn_multiple: float | None
-    pipeline_to_mrr: float
+    pipeline_to_mrr: float | None
     health_score: int
     highlights: list[str] = field(default_factory=list)
     risks: list[str] = field(default_factory=list)

@@ -33,6 +33,6 @@ def money(value: float) -> str:
     return f"{sign}${abs_value:.0f}"
 
 
-def pct(value: float) -> str:
-    return f"{value:.1f}%"
+def pct(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.1f}%"
 
