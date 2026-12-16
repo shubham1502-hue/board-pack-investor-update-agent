@@ -41,36 +41,33 @@ class MockProvider(LLMProvider):
     def synthesize(self, rows: list[MetricRow], snapshot: MetricSnapshot, company_context: str) -> BoardNarrative:
         latest = snapshot.latest
         executive_summary = (
-            f"{latest.month} was a stronger growth month, with MRR at {money(latest.mrr)} "
-            f"and month-over-month growth of {pct(snapshot.mrr_growth_pct)}. "
-            f"Activation improved to {pct(latest.activation_rate)} and churn moved to {pct(latest.churn_rate)}, "
-            f"but runway is now {latest.runway_months:.1f} months, so the board discussion should stay focused "
-            "on growth quality, burn discipline, and which pipeline segments deserve founder time."
+            f"{latest.month} MRR was {money(latest.mrr)} "
+            f"({pct(snapshot.mrr_growth_pct)} month over month). "
+            f"Activation was {pct(latest.activation_rate)} ({snapshot.activation_delta:+.1f} pp) "
+            f"and churn was {pct(latest.churn_rate)} ({snapshot.churn_delta:+.1f} pp). "
+            f"Reported runway was {latest.runway_months:.1f} months "
+            f"({snapshot.runway_delta:+.1f} months)."
         )
         what_changed = [
             *snapshot.highlights[:5],
-            f"Health score is {snapshot.health_score}/100 based on growth, churn, activation, CAC, runway, and pipeline coverage.",
+            f"The rule-based score is {snapshot.health_score}/100. Review its inputs before acting.",
         ]
         risks = snapshot.risks[:5]
         decisions = snapshot.decisions[:5]
         board_questions = [
-            "Which customer segment is producing the highest-quality MRR growth?",
-            "Is activation improvement durable or driven by a one-time onboarding push?",
+            "Which segments explain this month’s MRR movement?",
+            "Which cohorts explain the change or stability in activation?",
             "What burn level gives us the best fundraising position three months from now?",
             "Which pipeline deals need founder involvement this month?",
         ]
         investor_update = (
             f"Hi everyone,\n\n"
-            f"Quick monthly update for {latest.month}. MRR reached {money(latest.mrr)}, month-over-month change: {pct(snapshot.mrr_growth_pct)}. "
-            f"Activation improved to {pct(latest.activation_rate)}, pipeline reached {money(latest.pipeline)}, "
-            f"and CAC moved {pct(snapshot.cac_delta_pct)} versus last month.\n\n"
-            "What improved:\n"
-            + "\n".join(f"- {item}" for item in snapshot.highlights[:4])
-            + "\n\nWhat we are watching:\n"
+            f"{executive_summary}\n\n"
+            f"Pipeline was {money(latest.pipeline)} ({pct(snapshot.pipeline_delta_pct)} month over month). "
+            f"CAC was {money(latest.cac)} ({pct(snapshot.cac_delta_pct)} month over month).\n\n"
+            "What we are watching:\n"
             + "\n".join(f"- {item}" for item in risks[:3])
-            + "\n\nWhere help would be useful:\n"
-            "- Warm intros to AI SaaS buyers who care about support, success, or internal knowledge workflows.\n"
-            "- Feedback on whether we should prioritize enterprise expansion or faster mid-market acquisition this month.\n\n"
+            + "\n\n[Founder to confirm the specific request before sending.]\n\n"
             "Thanks,\n"
             "[Founder]"
         )

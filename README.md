@@ -17,7 +17,7 @@ The committed demo uses fictional sample metrics. It shows the reporting workflo
 
 ## Non-technical starting point
 
-Read the [sample board pack](docs/demo_output/board_pack.md) and [investor update draft](docs/demo_output/investor_update.md) to understand the structure. These historical examples use fictional metrics; regenerate the report with the current validation rules before interpreting it. Do not enter confidential company metrics into a publicly accessible sheet.
+Read the [sample board pack](docs/demo_output/board_pack.md) and [investor update draft](docs/demo_output/investor_update.md) to understand the structure. The offline mock generates these drafts from six fictional months. Confirm inputs, risk thresholds and the founder’s request before sharing. Percentage-point movements use the preceding calendar month. A zero denominator produces N/A. Do not enter confidential company metrics into a publicly accessible sheet.
 
 ## Output preview
 
@@ -307,10 +307,8 @@ Demo files are committed in [docs/demo_output](docs/demo_output):
 ```text
 Executive Summary
 
-2026-04 was a stronger growth month, with MRR at $1.97M and month-over-month
-growth of 10.4%. Activation improved to 54.0% and churn moved to 3.2%, but
-runway is now 8.4 months, so the board discussion should stay focused on growth
-quality, burn discipline, and which pipeline segments deserve founder time.
+2026-04 MRR was $1.97M (10.4% month over month). Activation was 54.0% (+3.0 pp)
+and churn was 3.2% (-0.4 pp). Reported runway was 8.4 months (-0.7 months).
 
 Decisions Needed
 
@@ -336,7 +334,7 @@ The system does three jobs:
 
 1. It calculates the metrics that matter: growth, churn movement, CAC movement, burn movement, runway movement, activation movement, pipeline movement, burn multiple, pipeline coverage, and a simple health score.
 2. It applies deterministic Founder's Office judgment: what is improving, what is risky, and what decisions should be forced into the board conversation.
-3. It uses an LLM to turn that analysis into board and investor language.
+3. It uses deterministic templates by default. An external model is optional.
 
 ## Why This Is Founder's Office-Coded
 
