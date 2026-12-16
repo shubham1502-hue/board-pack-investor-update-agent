@@ -5,7 +5,7 @@ Health score: 81/100
 
 ## Executive Summary
 
-2026-04 was a stronger growth month, with MRR at $1.97M and month-over-month growth of 10.4%. Activation improved to 54.0% and churn moved to 3.2%, but runway is now 8.4 months, so the board discussion should stay focused on growth quality, burn discipline, and which pipeline segments deserve founder time.
+2026-04 MRR was $1.97M (10.4% month over month). Activation was 54.0% (+3.0 pp) and churn was 3.2% (-0.4 pp). Reported runway was 8.4 months (-0.7 months).
 
 ## KPI Snapshot
 
@@ -21,12 +21,12 @@ Health score: 81/100
 
 ## What Changed
 
-- MRR reached $1.97M, up 10.4% month over month.
-- Pipeline reached $6.10M, up 15.1% month over month.
+- MRR reached $1.97M, month-over-month change: 10.4%.
+- Pipeline reached $6.10M, month-over-month change: 15.1%.
 - Activation improved by 3.0 points to 54.0%.
 - Churn improved by 0.4 points to 3.2%.
 - CAC decreased 3.7% to $16K.
-- Health score is 81/100 based on growth, churn, activation, CAC, runway, and pipeline coverage.
+- The rule-based score is 81/100. Review its inputs before acting.
 
 ## Risks
 
@@ -37,12 +37,12 @@ Health score: 81/100
 - Decide whether to reduce discretionary burn or start fundraising prep earlier.
 - Decide whether activation improvement is the top product/GTM priority for the next month.
 - Decide which pipeline segments deserve founder time before adding more top-of-funnel volume.
-- Decide whether CAC improvement is strong enough to increase spend in the best-performing channel.
+- Request channel-level acquisition cost and retention before increasing spend.
 
 ## Likely Board Questions
 
-- Which customer segment is producing the highest-quality MRR growth?
-- Is activation improvement durable or driven by a one-time onboarding push?
+- Which segments explain this month’s MRR movement?
+- Which cohorts explain the change or stability in activation?
 - What burn level gives us the best fundraising position three months from now?
 - Which pipeline deals need founder involvement this month?
 

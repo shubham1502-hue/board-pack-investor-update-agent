@@ -2,20 +2,14 @@
 
 Hi everyone,
 
-Quick monthly update for 2026-04. MRR reached $1.97M, up 10.4% month over month. Activation improved to 54.0%, pipeline reached $6.10M, and CAC moved -3.7% versus last month.
+2026-04 MRR was $1.97M (10.4% month over month). Activation was 54.0% (+3.0 pp) and churn was 3.2% (-0.4 pp). Reported runway was 8.4 months (-0.7 months).
 
-What improved:
-- MRR reached $1.97M, up 10.4% month over month.
-- Pipeline reached $6.10M, up 15.1% month over month.
-- Activation improved by 3.0 points to 54.0%.
-- Churn improved by 0.4 points to 3.2%.
+Pipeline was $6.10M (15.1% month over month). CAC was $16K (-3.7% month over month).
 
 What we are watching:
 - Runway is below 9 months at 8.4 months, which compresses fundraising options.
 
-Where help would be useful:
-- Warm intros to AI SaaS buyers who care about support, success, or internal knowledge workflows.
-- Feedback on whether we should prioritize enterprise expansion or faster mid-market acquisition this month.
+[Founder to confirm the specific request before sending.]
 
 Thanks,
 [Founder]

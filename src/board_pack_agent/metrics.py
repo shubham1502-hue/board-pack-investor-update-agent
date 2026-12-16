@@ -305,11 +305,17 @@ def _build_highlights(snapshot: MetricSnapshot) -> list[str]:
         f"MRR reached {money(latest.mrr)}, month-over-month change: {pct(snapshot.mrr_growth_pct)}.",
         f"Pipeline reached {money(latest.pipeline)}, month-over-month change: {pct(snapshot.pipeline_delta_pct)}.",
     ]
-    if snapshot.activation_delta > 0:
+    if snapshot.activation_delta < 0:
+        highlights.append(f"Activation fell by {abs(snapshot.activation_delta):.1f} points to {pct(latest.activation_rate)}.")
+    elif snapshot.activation_delta > 0:
         highlights.append(f"Activation improved by {snapshot.activation_delta:.1f} points to {pct(latest.activation_rate)}.")
-    if snapshot.churn_delta < 0:
+    if snapshot.churn_delta > 0:
+        highlights.append(f"Churn rose by {snapshot.churn_delta:.1f} points to {pct(latest.churn_rate)}.")
+    elif snapshot.churn_delta < 0:
         highlights.append(f"Churn improved by {abs(snapshot.churn_delta):.1f} points to {pct(latest.churn_rate)}.")
-    if snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct < 0:
+    if snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct > 0:
+        highlights.append(f"CAC increased {pct(snapshot.cac_delta_pct)} to {money(latest.cac)}.")
+    elif snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct < 0:
         highlights.append(f"CAC decreased {pct(abs(snapshot.cac_delta_pct))} to {money(latest.cac)}.")
     return highlights
 
@@ -354,7 +360,7 @@ def _build_decisions(snapshot: MetricSnapshot, risk_rules: dict[str, float]) -> 
     if snapshot.pipeline_to_mrr is not None and snapshot.pipeline_to_mrr >= risk_rules["healthy_pipeline_to_mrr"]:
         decisions.append("Decide which pipeline segments deserve founder time before adding more top-of-funnel volume.")
     if snapshot.cac_delta_pct is not None and snapshot.cac_delta_pct < 0 and snapshot.mrr_growth_pct is not None and snapshot.mrr_growth_pct > risk_rules["moderate_mrr_growth_pct"]:
-        decisions.append("Decide whether CAC improvement is strong enough to increase spend in the best-performing channel.")
+        decisions.append("Request channel-level acquisition cost and retention before increasing spend.")
     if not decisions:
         decisions.append("Decide the one operating constraint the next board cycle should optimize around.")
     return decisions
